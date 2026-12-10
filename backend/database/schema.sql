@@ -1,0 +1,316 @@
+
+CREATE DATABASE IF NOT EXISTS shrimp_farming CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE shrimp_farming;
+
+CREATE TABLE IF NOT EXISTS roles (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  name VARCHAR(100) NOT NULL UNIQUE,
+  description TEXT,
+  permissions JSON,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  email VARCHAR(255) UNIQUE,
+  phone_number VARCHAR(20) UNIQUE,
+  password VARCHAR(255) NOT NULL,
+  full_name VARCHAR(255) NOT NULL,
+  role_id VARCHAR(36),
+  is_admin BOOLEAN DEFAULT FALSE,
+  theme_preference VARCHAR(20) DEFAULT 'light',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL,
+  CHECK (email IS NOT NULL OR phone_number IS NOT NULL)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS employees (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  user_id VARCHAR(36),
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255),
+  phone VARCHAR(20),
+  position VARCHAR(100),
+  hire_date DATE,
+  status VARCHAR(20) DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS investors (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  name VARCHAR(255) NOT NULL,
+  contact_email VARCHAR(255),
+  contact_phone VARCHAR(20),
+  investment_amount DECIMAL(15,2) DEFAULT 0,
+  investment_date DATE,
+  status VARCHAR(20) DEFAULT 'active',
+  user_id VARCHAR(36),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS ponds (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  name VARCHAR(255) NOT NULL,
+  area_hectares DECIMAL(10,2) NOT NULL,
+  location VARCHAR(255),
+  status VARCHAR(20) DEFAULT 'active',
+  user_id VARCHAR(36),
+  investor_id VARCHAR(36),
+  executive_id VARCHAR(36),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (investor_id) REFERENCES investors(id) ON DELETE SET NULL,
+  FOREIGN KEY (executive_id) REFERENCES user_profiles(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS investments (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  investor_id VARCHAR(36) NOT NULL,
+  amount DECIMAL(15,2) NOT NULL,
+  investment_type VARCHAR(50),
+  investment_date DATE NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (investor_id) REFERENCES investors(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pond_investments (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  investor_id VARCHAR(36) NOT NULL,
+  investment_amount DECIMAL(15,2) NOT NULL,
+  percentage DECIMAL(5,2),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE,
+  FOREIGN KEY (investor_id) REFERENCES investors(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_pond_investor (pond_id, investor_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pond_preparation (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  preparation_date DATE NOT NULL,
+  cleaning_done BOOLEAN DEFAULT FALSE,
+  liming_done BOOLEAN DEFAULT FALSE,
+  fertilization_done BOOLEAN DEFAULT FALSE,
+  water_filling_done BOOLEAN DEFAULT FALSE,
+  biosecurity_done BOOLEAN DEFAULT FALSE,
+  notes TEXT,
+  done BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_pond_prep_date (pond_id, preparation_date)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS water_preparation (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  preparation_date DATE NOT NULL,
+  chlorination_done BOOLEAN DEFAULT FALSE,
+  ph_adjustment_done BOOLEAN DEFAULT FALSE,
+  salinity_adjustment_done BOOLEAN DEFAULT FALSE,
+  probiotics_done BOOLEAN DEFAULT FALSE,
+  done BOOLEAN DEFAULT FALSE,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_pond_water_prep (pond_id, preparation_date)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS seed_selections (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  supplier VARCHAR(255) NOT NULL,
+  seed_quality VARCHAR(50),
+  date_of_stocking DATE,
+  quantity INTEGER,
+  price_per_thousand DECIMAL(10,2),
+  total_cost DECIMAL(15,2),
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pl_survival (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  check_date DATE NOT NULL,
+  hatchery_name VARCHAR(255),
+  sample_size INTEGER,
+  surviving_count INTEGER,
+  survival_percentage DECIMAL(5,2),
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS water_quality_tests (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  test_date DATE NOT NULL,
+  doc INTEGER,
+  temperature DECIMAL(5,2),
+  ph DECIMAL(4,2),
+  salinity DECIMAL(5,2),
+  dissolved_oxygen DECIMAL(5,2),
+  ammonia DECIMAL(5,3),
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sampling_sheets (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  sampling_date DATE NOT NULL,
+  doc INTEGER NOT NULL,
+  sample_size INTEGER NOT NULL,
+  total_weight DECIMAL(10,2) NOT NULL,
+  average_body_weight DECIMAL(10,3),
+  survival_count INTEGER,
+  survival_rate DECIMAL(5,2),
+  feed_adjustment VARCHAR(50),
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS feed_management (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  feeding_date DATE NOT NULL,
+  doc INTEGER NOT NULL,
+  feed_type VARCHAR(100),
+  quantity_kg DECIMAL(10,2) NOT NULL,
+  feeding_times INTEGER DEFAULT 4,
+  check_tray BOOLEAN DEFAULT FALSE,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_pond_feed_date (pond_id, feeding_date)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS opex (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  date DATE NOT NULL,
+  category VARCHAR(100) NOT NULL,
+  description TEXT,
+  amount DECIMAL(15,2) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS recommendations (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL,
+  type VARCHAR(50) NOT NULL,
+  priority VARCHAR(20) DEFAULT 'medium',
+  title VARCHAR(255) NOT NULL,
+  description TEXT NOT NULL,
+  status VARCHAR(20) DEFAULT 'pending',
+  deadline DATE,
+  user_id VARCHAR(36),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  user_id VARCHAR(36) NOT NULL,
+  pond_id VARCHAR(36),
+  type VARCHAR(50) NOT NULL,
+  priority VARCHAR(20) DEFAULT 'medium',
+  title VARCHAR(255) NOT NULL,
+  message TEXT NOT NULL,
+  status VARCHAR(20) DEFAULT 'new',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS income (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36),
+  date DATE NOT NULL,
+  category VARCHAR(100) NOT NULL,
+  description TEXT,
+  amount DECIMAL(15,2) NOT NULL,
+  payment_method VARCHAR(50),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36),
+  date DATE NOT NULL,
+  category VARCHAR(100) NOT NULL,
+  description TEXT,
+  amount DECIMAL(15,2) NOT NULL,
+  payment_method VARCHAR(50),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  table_name VARCHAR(100) NOT NULL,
+  record_id VARCHAR(36) NOT NULL,
+  action VARCHAR(20) NOT NULL,
+  old_values JSON,
+  new_values JSON,
+  changed_by VARCHAR(36),
+  changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (changed_by) REFERENCES user_profiles(id) ON DELETE SET NULL,
+  INDEX idx_table_record (table_name, record_id),
+  INDEX idx_changed_at (changed_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pre_stocking_checklists (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  pond_id VARCHAR(36) NOT NULL UNIQUE,
+  pond_measurements BOOLEAN DEFAULT FALSE,
+  source_water_quality_test BOOLEAN DEFAULT FALSE,
+  pond_preparation BOOLEAN DEFAULT FALSE,
+  soil_quality_test BOOLEAN DEFAULT FALSE,
+  soil_preparation BOOLEAN DEFAULT FALSE,
+  water_test BOOLEAN DEFAULT FALSE,
+  mineralization_of_water BOOLEAN DEFAULT FALSE,
+  seed_survival_test DECIMAL(5,2) DEFAULT 0,
+  seed_morphology BOOLEAN DEFAULT FALSE,
+  pcr_test BOOLEAN DEFAULT FALSE,
+  stocking_date DATE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (pond_id) REFERENCES ponds(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_ponds_user ON ponds(user_id);
+CREATE INDEX idx_ponds_investor ON ponds(investor_id);
+CREATE INDEX idx_water_quality_pond_date ON water_quality_tests(pond_id, test_date);
+CREATE INDEX idx_sampling_pond_date ON sampling_sheets(pond_id, sampling_date);
+CREATE INDEX idx_feed_pond_date ON feed_management(pond_id, feeding_date);
+CREATE INDEX idx_alerts_user_status ON alerts(user_id, status);
+CREATE INDEX idx_recommendations_pond_status ON recommendations(pond_id, status);
